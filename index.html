@@ -46,13 +46,13 @@
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
     }
-    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 14px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: block; }
-    input[type="text"], input[type="password"], input[type="number"], textarea {
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
       width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 10px; padding: 10px 12px; font-size: 14px; outline: none;
     }
-    input:focus, textarea:focus { border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     .btn {
       width: 100%; border: none; border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700;
       cursor: pointer; transition: opacity 0.15s;
@@ -75,6 +75,12 @@
     .macro-badge {
       background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #34d399;
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+    }
+    .macro-badge.warn {
+      background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.45); color: #fbbf24;
+    }
+    .macro-badge.danger {
+      background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.45); color: #f87171;
     }
     .item-card {
       background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px;
@@ -106,10 +112,25 @@
       background: var(--card-2); border: 1px solid var(--border); color: var(--text);
       padding: 6px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
     }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
     .stat-val { font-size: 16px; font-weight: 800; color: var(--accent); }
-    .stat-lbl { font-size: 11px; color: var(--muted); }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .recomp-box {
+      background: linear-gradient(135deg, rgba(20,184,166,0.12), rgba(14,165,233,0.12));
+      border: 1px solid rgba(20,184,166,0.38);
+      border-radius: 14px; padding: 12px; margin-top: 10px;
+    }
+    .recomp-title { font-size: 14px; font-weight: 800; color: #eef4f8; margin-bottom: 4px; }
+    .recomp-desc { font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+    .recomp-pill {
+      display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px;
+    }
+    .recomp-pill.muscle { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.45); }
+    .recomp-pill.both { background: rgba(56,189,248,0.2); color: #38bdf8; border: 1px solid rgba(56,189,248,0.45); }
+    .recomp-pill.fat { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45); }
+    .recomp-pill.loss { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
     nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 25;
       background: rgba(11, 17, 22, 0.96); border-top: 1px solid var(--border);
@@ -127,7 +148,7 @@
       display: none; place-items: center; padding: 16px;
     }
     .modal-backdrop.open { display: grid; }
-    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 440px; display: grid; gap: 10px; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 100%; max-width: 440px; display: grid; gap: 10px; max-height: 90vh; overflow-y: auto; }
   </style>
 </head>
 <body>
@@ -223,36 +244,98 @@
     </div>
   </section>
 
-  <!-- VIEW 2: TODAY -->
+  <!-- VIEW 2: TODAY (ENERGY BALANCE + RECOMP VERDICT) -->
   <section id="view-today" class="view">
     <div class="card">
       <div class="card-title">
-        <span>Today's Nutrition (<span id="todayDateLbl"></span>)</span>
-        <span class="macro-badge" id="todayCalBadge">0 / 2400 kcal</span>
+        <span>Today's Energy & Recomp (<span id="todayDateLbl"></span>)</span>
+        <span class="macro-badge" id="netBalanceBadge">0 kcal</span>
       </div>
+
+      <!-- 4-BOX ENERGY EQUATION -->
+      <div class="grid-2" style="margin-bottom: 8px;">
+        <div class="stat-box">
+          <div class="stat-val" id="totIntake">0 kcal</div>
+          <div class="stat-lbl">Food Intake</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color: #fbbf24;" id="totBurn">0 kcal</div>
+          <div class="stat-lbl">Workout Burn Today</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color: #94a3b8;" id="totTdee">2400 kcal</div>
+          <div class="stat-lbl">Total Burn (Maint. <span id="maintValLbl">2400</span> + Ex)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="netDiffVal">0 kcal</div>
+          <div class="stat-lbl" id="netDiffLbl">Deficit / Surplus</div>
+        </div>
+      </div>
+
+      <!-- MACROS -->
       <div class="grid-3">
-        <div class="stat-box"><div class="stat-val" id="totP">0g</div><div class="stat-lbl">Protein (<span id="tgtP">160</span>g)</div></div>
+        <div class="stat-box"><div class="stat-val" id="totP">0g</div><div class="stat-lbl">Protein (<span id="tgtP">150</span>g)</div></div>
         <div class="stat-box"><div class="stat-val" id="totC">0g</div><div class="stat-lbl">Carbs (<span id="tgtC">260</span>g)</div></div>
         <div class="stat-box"><div class="stat-val" id="totF">0g</div><div class="stat-lbl">Fat (<span id="tgtF">65</span>g)</div></div>
       </div>
+
+      <!-- GAIN FAT OR MUSCLE OR BOTH VERDICT -->
+      <div class="recomp-box" id="recompVerdictBox"></div>
     </div>
+
     <div class="card">
       <div class="card-title">Logged Meals Today</div>
       <div id="loggedMealsList" style="font-size: 13px; color: var(--muted);">No meals logged yet today.</div>
     </div>
   </section>
 
-  <!-- VIEW 3: WORKOUTS -->
+  <!-- VIEW 3: WORKOUTS WITH CALORIE BURN CALCULATOR -->
   <section id="view-workouts" class="view">
     <div class="card">
-      <div class="card-title">Quick Workout Log</div>
-      <input type="text" id="workoutInput" placeholder="e.g., Biceps + Abs (4 variations, 45 mins)" />
-      <button class="btn btn-cyan" style="margin-top: 8px;" onclick="logWorkout()">Log Today's Session</button>
-      <div id="workoutList" style="margin-top: 12px; font-size: 13px; color: var(--muted);"></div>
+      <div class="card-title">
+        <span>Log Workout & Calories Burnt</span>
+        <span class="macro-badge" id="todayWorkoutBadge">0 kcal burnt today</span>
+      </div>
+
+      <div style="display: grid; gap: 10px;">
+        <div>
+          <label class="label">Training Type</label>
+          <select id="workoutType" onchange="autoEstimateBurn()">
+            <option value="hypertrophy_high">Strength Training — Heavy / High Volume (4–5 variations + Abs)</option>
+            <option value="hypertrophy_mod">Strength Training — Moderate Hypertrophy</option>
+            <option value="cardio_cycle">Stationary Cycling / Brisk Cardio</option>
+            <option value="walk">Brisk Walking (4–5 km/h)</option>
+            <option value="hiit">HIIT / Conditioning Circuit</option>
+          </select>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="label">Duration (mins)</label>
+            <input type="number" id="workoutMins" value="60" oninput="autoEstimateBurn()" />
+          </div>
+          <div>
+            <label class="label">Calories Burnt (kcal)</label>
+            <input type="number" id="workoutBurnInput" value="380" />
+          </div>
+        </div>
+
+        <div>
+          <label class="label">Session Notes (Exercises / Sets)</label>
+          <input type="text" id="workoutInput" placeholder="e.g., Biceps (4 variations) + 1 Abs variation" />
+        </div>
+
+        <button class="btn btn-cyan" onclick="logWorkout()">Log Today's Workout & Burn</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Workout History & Daily Burn</div>
+      <div id="workoutList" style="font-size: 13px; color: var(--muted);"></div>
     </div>
   </section>
 
-  <!-- VIEW 4: TRENDS -->
+  <!-- VIEW 4: TRENDS & RECOMP -->
   <section id="view-trends" class="view">
     <div class="card">
       <div class="card-title">Body Weight & Recomp Log</div>
@@ -261,6 +344,11 @@
         <button class="btn btn-green" style="width: auto; padding: 0 16px;" onclick="logWeight()">Save</button>
       </div>
       <div id="weightHistory" style="margin-top: 12px; font-size: 13px; color: var(--muted);"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Daily Energy & Muscle/Fat Log</div>
+      <div id="dailySummaryHistory" style="font-size: 12px; color: var(--muted);"></div>
     </div>
   </section>
 </main>
@@ -276,16 +364,19 @@
 <div class="modal-backdrop" id="dataModal">
   <div class="modal">
     <div class="card-title">
-      <span>Daily Targets & JSON Backup</span>
+      <span>Maintenance, Targets & Backup</span>
       <button class="remove-btn" onclick="closeDataModal()">✕</button>
     </div>
+    <div>
+      <label class="label">Base Maintenance Calories (without workout, kcal)</label>
+      <input type="number" id="setMaint" />
+    </div>
     <div class="grid-3">
-      <div><label class="label">Calories</label><input type="number" id="setKcal" /></div>
       <div><label class="label">Protein (g)</label><input type="number" id="setP" /></div>
       <div><label class="label">Carbs (g)</label><input type="number" id="setC" /></div>
+      <div><label class="label">Fat (g)</label><input type="number" id="setF" /></div>
     </div>
-    <div><label class="label">Fat (g)</label><input type="number" id="setF" /></div>
-    <button class="btn btn-cyan" onclick="saveTargets()">Save Targets</button>
+    <button class="btn btn-cyan" onclick="saveTargets()">Save Maintenance & Targets</button>
     <hr style="border-color: var(--border);" />
     <button class="pill-btn green" style="padding: 10px;" onclick="exportBackup()">Export JSON Backup</button>
     <label class="pill-btn" style="padding: 10px; text-align: center;">
@@ -299,70 +390,18 @@
   const STORAGE_KEY = 'nutripulse_v2_data';
   const API_STORAGE_KEY = 'nutripulse_gemini_key';
 
-  // Verified reference database (per 100g) so user notes always ground accurately
-  const KNOWN_FOODS = [
-    {
-      match: /milky\s*mist.*paneer|high\s*protein\s*paneer/i,
-      name: 'Milky Mist High Protein Paneer',
-      unit: 'g', qty: 100, gramsPerPiece: 100,
-      per100: { kcal: 190, p: 25.0, c: 6.7, f: 7.0 }
-    },
-    {
-      match: /paneer/i,
-      name: 'Paneer (Cottage Cheese)',
-      unit: 'g', qty: 100, gramsPerPiece: 100,
-      per100: { kcal: 265, p: 18.3, c: 3.4, f: 20.8 }
-    },
-    {
-      match: /gravy|masala|curry/i,
-      name: 'Paneer Gravy Base (Onion, Tomato, Spices, Oil)',
-      unit: 'g', qty: 120, gramsPerPiece: 120,
-      per100: { kcal: 115, p: 1.8, c: 7.5, f: 8.5 }
-    },
-    {
-      match: /dosa|dosas/i,
-      name: 'Plain Dosa (Home / Minimal Oil)',
-      unit: 'piece', qty: 1, gramsPerPiece: 90,
-      per100: { kcal: 133, p: 2.8, c: 22.2, f: 3.3 }
-    },
-    {
-      match: /idli|idlis/i,
-      name: 'Steamed Idli',
-      unit: 'piece', qty: 1, gramsPerPiece: 40,
-      per100: { kcal: 146, p: 3.9, c: 30.2, f: 0.4 }
-    },
-    {
-      match: /chapati|roti/i,
-      name: 'Whole Wheat Chapati',
-      unit: 'piece', qty: 1, gramsPerPiece: 40,
-      per100: { kcal: 297, p: 9.8, c: 55.8, f: 3.7 }
-    },
-    {
-      match: /egg\s*white/i,
-      name: 'Boiled Egg White',
-      unit: 'piece', qty: 1, gramsPerPiece: 33,
-      per100: { kcal: 52, p: 10.9, c: 0.7, f: 0.2 }
-    },
-    {
-      match: /egg|eggs/i,
-      name: 'Boiled Whole Egg',
-      unit: 'piece', qty: 1, gramsPerPiece: 50,
-      per100: { kcal: 155, p: 12.6, c: 1.1, f: 10.6 }
-    },
-    {
-      match: /chicken/i,
-      name: 'Skinless Grilled Chicken Breast',
-      unit: 'g', qty: 100, gramsPerPiece: 100,
-      per100: { kcal: 165, p: 31.0, c: 0.0, f: 3.6 }
-    }
-  ];
-
   let appState = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
-    targets: { kcal: 2400, p: 160, c: 260, f: 65 },
+    targets: { kcal: 2400, p: 150, c: 260, f: 65 },
     logs: {},
     workouts: [],
     weights: [{ date: '2026-11-28', kg: 76.0 }]
   };
+
+  // Ensure backward compatibility with existing saved logs
+  if (!appState.targets) appState.targets = { kcal: 2400, p: 150, c: 260, f: 65 };
+  if (!appState.logs) appState.logs = {};
+  if (!appState.workouts) appState.workouts = [];
+  if (!appState.weights) appState.weights = [{ date: '2026-11-28', kg: 76.0 }];
 
   let currentPhotoBase64 = null;
   let currentPhotoMime = 'image/jpeg';
@@ -374,7 +413,18 @@
   }
 
   function todayKey() {
-    return new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const yr = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const da = String(d.getDate()).padStart(2, '0');
+    return `${yr}-${mo}-${da}`;
+  }
+
+  function getLatestWeightKg() {
+    if (appState.weights && appState.weights.length) {
+      return Number(appState.weights[0].kg) || 76;
+    }
+    return 76;
   }
 
   function saveApiKey(val) {
@@ -385,6 +435,7 @@
     const savedKey = localStorage.getItem(API_STORAGE_KEY) || '';
     document.getElementById('apiKeyInput').value = savedKey;
     if (!savedKey) document.getElementById('apiKeyDetails').open = true;
+    autoEstimateBurn();
     renderToday();
     renderWorkouts();
     renderWeights();
@@ -402,7 +453,139 @@
     el.textContent = '';
   }
 
-  // Resize photo cleanly so mobile uploads never exceed Gemini payload limits
+  // MET-based calorie burn calculation scaled to user's latest body weight (e.g., 76 kg)
+  function autoEstimateBurn() {
+    const type = document.getElementById('workoutType').value;
+    const mins = Math.max(0, parseFloat(document.getElementById('workoutMins').value) || 0);
+    const weightKg = getLatestWeightKg();
+    const metMap = {
+      hypertrophy_high: 5.0, // High-volume resistance training (4-5 variations + abs)
+      hypertrophy_mod: 3.8,
+      cardio_cycle: 6.8,
+      walk: 3.5,
+      hiit: 8.0
+    };
+    const met = metMap[type] || 5.0;
+    const kcal = Math.round((met * 3.5 * weightKg / 200) * mins);
+    document.getElementById('workoutBurnInput').value = kcal;
+  }
+
+  function getBurnForDate(dateStr) {
+    return appState.workouts
+      .filter(w => w.date === dateStr)
+      .reduce((sum, w) => sum + (Number(w.kcalBurned) || 0), 0);
+  }
+
+  function getIntakeForDate(dateStr) {
+    const meals = appState.logs[dateStr] || [];
+    return meals.reduce((acc, m) => {
+      acc.kcal += Number(m.kcal) || 0;
+      acc.p += Number(m.p) || 0;
+      acc.c += Number(m.c) || 0;
+      acc.f += Number(m.f) || 0;
+      return acc;
+    }, { kcal: 0, p: 0, c: 0, f: 0 });
+  }
+
+  // Scientific Muscle vs Fat vs Recomp Engine
+  function computeRecompOutcome(intakeKcal, proteinG, burnKcal, maintKcal, trainedToday) {
+    const totalExpenditure = maintKcal + burnKcal;
+    const netBalance = intakeKcal - totalExpenditure; // + = surplus, - = deficit
+    const weightKg = getLatestWeightKg();
+    const proteinPerKg = proteinG / weightKg;
+    const highProtein = proteinPerKg >= 1.6; // >= ~122g for 76kg
+    const modProtein = proteinPerKg >= 1.25; // >= ~95g for 76kg
+    const activeStimulus = trainedToday || burnKcal >= 150;
+
+    if (intakeKcal === 0) {
+      return {
+        pillClass: 'both',
+        pillText: 'Awaiting Today’s Meals & Workout',
+        headline: 'Log your meals and workout to see your Muscle vs. Fat forecast',
+        detail: `Base maintenance is ${maintKcal} kcal. Add your workout burn and meals to see whether today puts you in lean muscle gain, body recomposition, or fat storage.`
+      };
+    }
+
+    if (netBalance > 450) {
+      if (highProtein && activeStimulus) {
+        return {
+          pillClass: 'both',
+          pillText: 'GAINING BOTH: MUSCLE + SOME FAT',
+          headline: `Large Surplus (+${netBalance} kcal) with High Protein (${proteinG.toFixed(0)}g)`,
+          detail: `Your heavy training stimulus and ${proteinPerKg.toFixed(1)}g/kg protein drive strong muscle protein synthesis, while the +${netBalance} kcal surplus above your ${totalExpenditure} kcal total burn will also store ~${Math.round((netBalance - 250) / 7.7)}g of body fat today.`
+        };
+      } else {
+        return {
+          pillClass: 'fat',
+          pillText: 'MOSTLY FAT GAIN',
+          headline: `High Surplus (+${netBalance} kcal) — ${!activeStimulus ? 'No Workout Logged Today' : 'Protein Below Optimal'}`,
+          detail: `Eating ${netBalance} kcal above your ${totalExpenditure} kcal total burn without ${!activeStimulus ? 'resistance training stimulus' : 'at least ' + Math.round(weightKg * 1.6) + 'g protein'} pushes excess calories primarily toward adipose (fat) storage (~${Math.round(netBalance / 7.7)}g fat).`
+        };
+      }
+    }
+
+    if (netBalance >= 100 && netBalance <= 450) {
+      if (highProtein && activeStimulus) {
+        return {
+          pillClass: 'muscle',
+          pillText: 'LEAN MUSCLE GAIN (OPTIMAL BULK)',
+          headline: `Controlled Lean Surplus (+${netBalance} kcal) + High Protein (${proteinG.toFixed(0)}g)`,
+          detail: `Ideal hypertrophy zone: your ${burnKcal} kcal workout stimulus + ${proteinPerKg.toFixed(1)}g/kg protein directs this controlled +${netBalance} kcal surplus toward lean muscle tissue with minimal fat spillover.`
+        };
+      } else {
+        return {
+          pillClass: 'both',
+          pillText: 'GAINING BOTH: MUSCLE & FAT',
+          headline: `Moderate Surplus (+${netBalance} kcal) — Boost Protein / Training`,
+          detail: `You are in a +${netBalance} kcal surplus above your ${totalExpenditure} kcal burn. Aim for ≥${Math.round(weightKg * 1.6)}g protein and resistance training to shift gains from fat toward lean muscle.`
+        };
+      }
+    }
+
+    if (netBalance > -150 && netBalance < 100) {
+      if (highProtein && activeStimulus) {
+        return {
+          pillClass: 'muscle',
+          pillText: 'BODY RECOMPOSITION (MUSCLE GAIN + FAT LOSS)',
+          headline: `Maintenance Energy Balance (${netBalance >= 0 ? '+' : ''}${netBalance} kcal) + High Protein`,
+          detail: `At energy equilibrium (${intakeKcal} kcal in vs. ${totalExpenditure} kcal out) with ${proteinG.toFixed(0)}g protein and training, your body builds new muscle while oxidizing stored body fat simultaneously.`
+        };
+      } else {
+        return {
+          pillClass: 'both',
+          pillText: 'WEIGHT MAINTENANCE',
+          headline: `Energy Balanced (${netBalance >= 0 ? '+' : ''}${netBalance} kcal)`,
+          detail: `Calories in (${intakeKcal} kcal) match total burn (${totalExpenditure} kcal). Add resistance training and ≥${Math.round(weightKg * 1.6)}g protein to trigger muscle gain while dropping fat.`
+        };
+      }
+    }
+
+    if (netBalance >= -600 && netBalance <= -150) {
+      if (highProtein && activeStimulus) {
+        return {
+          pillClass: 'muscle',
+          pillText: 'FAT LOSS + MUSCLE GAIN / RETENTION (RECOMP)',
+          headline: `Clean Deficit (${netBalance} kcal) + High Protein (${proteinG.toFixed(0)}g)`,
+          detail: `Your ${Math.abs(netBalance)} kcal deficit burns ~${Math.round(Math.abs(netBalance) / 7.7)}g of stored fat today, while ${proteinPerKg.toFixed(1)}g/kg protein + gym stimulus protects existing muscle and supports lean recomp.`
+        };
+      } else {
+        return {
+          pillClass: 'loss',
+          pillText: 'FAT LOSS (RISK OF MINOR MUSCLE LOSS)',
+          headline: `Calorie Deficit (${netBalance} kcal) — Protein at ${proteinG.toFixed(0)}g`,
+          detail: `You are burning ~${Math.round(Math.abs(netBalance) / 7.7)}g of body mass today. Keep protein above ${Math.round(weightKg * 1.6)}g and lift weights so weight lost comes from fat rather than muscle.`
+        };
+      }
+    }
+
+    return {
+      pillClass: 'loss',
+      pillText: 'AGGRESSIVE DEFICIT (FAT + MUSCLE LOSS RISK)',
+      headline: `Steep Deficit (${netBalance} kcal below ${totalExpenditure} kcal total burn)`,
+      detail: `A deficit larger than 600 kcal increases muscle breakdown risk alongside fat loss. Consider adding a whey scoop or lean protein meal to narrow the deficit to 300–500 kcal.`
+    };
+  }
+
   function handlePhotoUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -446,58 +629,46 @@
     return n2 || n1;
   }
 
-  // Smart offline parser that reads user's exact notes instead of hardcoding chicken/rice
   function parseNotesLocally(notes) {
     if (!notes) return [];
     const found = [];
     const lower = notes.toLowerCase();
 
-    // Check Milky Mist High Protein Paneer or regular paneer with gram extraction
     const paneerMatch = lower.match(/(\d+(?:\.\d+)?)\s*g?\s*(?:of\s*)?(milky\s*mist\s*high\s*protein\s*paneer|high\s*protein\s*paneer|paneer)/i);
     if (paneerMatch) {
       const grams = parseFloat(paneerMatch[1]) || 100;
       const isHP = /milky|high\s*protein/i.test(paneerMatch[2]);
       found.push({
         name: isHP ? 'Milky Mist High Protein Paneer' : 'Paneer',
-        unit: 'g',
-        qty: grams,
-        gramsPerPiece: 100,
+        unit: 'g', qty: grams, gramsPerPiece: 100,
         per100: isHP ? { kcal: 190, p: 25.0, c: 6.7, f: 7.0 } : { kcal: 265, p: 18.3, c: 3.4, f: 20.8 },
         sourceTag: 'From your notes'
       });
       if (/gravy|curry|masala/i.test(lower)) {
         found.push({
           name: 'Paneer Gravy Base (Onion-Tomato-Oil)',
-          unit: 'g',
-          qty: 120,
-          gramsPerPiece: 120,
+          unit: 'g', qty: 120, gramsPerPiece: 120,
           per100: { kcal: 115, p: 1.8, c: 7.5, f: 8.5 },
           sourceTag: 'From your notes'
         });
       }
     }
 
-    // Check Dosa count
     const dosaMatch = lower.match(/(\d+(?:\.\d+)?)\s*dosas?/i);
     if (dosaMatch) {
       found.push({
-        name: 'Plain Dosa',
-        unit: 'piece',
-        qty: parseFloat(dosaMatch[1]) || 1,
-        gramsPerPiece: 90,
+        name: 'Plain Dosa', unit: 'piece', qty: parseFloat(dosaMatch[1]) || 1, gramsPerPiece: 90,
         per100: { kcal: 133, p: 2.8, c: 22.2, f: 3.3 },
         sourceTag: 'From your notes'
       });
     }
 
-    // Check Eggs
     const eggMatch = lower.match(/(\d+)\s*(?:boiled\s*)?(egg\s*whites?|eggs?)/i);
     if (eggMatch) {
       const isWhite = /white/i.test(eggMatch[2]);
       found.push({
         name: isWhite ? 'Boiled Egg White' : 'Boiled Whole Egg',
-        unit: 'piece',
-        qty: parseInt(eggMatch[1], 10) || 1,
+        unit: 'piece', qty: parseInt(eggMatch[1], 10) || 1,
         gramsPerPiece: isWhite ? 33 : 50,
         per100: isWhite ? { kcal: 52, p: 10.9, c: 0.7, f: 0.2 } : { kcal: 155, p: 12.6, c: 1.1, f: 10.6 },
         sourceTag: 'From your notes'
@@ -738,6 +909,7 @@ Return ONLY valid JSON with this exact schema:
     });
     saveState();
     renderToday();
+    renderWeights();
     switchTab('today');
   }
 
@@ -748,15 +920,55 @@ Return ONLY valid JSON with this exact schema:
     document.getElementById('tgtC').textContent = appState.targets.c;
     document.getElementById('tgtF').textContent = appState.targets.f;
 
+    const intake = getIntakeForDate(key);
+    const burn = getBurnForDate(key);
+    const maint = Number(appState.targets.kcal) || 2400;
+    const totalOut = maint + burn;
+    const net = intake.kcal - totalOut;
+    const trainedToday = appState.workouts.some(w => w.date === key);
+
+    document.getElementById('totIntake').textContent = `${intake.kcal} kcal`;
+    document.getElementById('totBurn').textContent = `${burn} kcal`;
+    document.getElementById('maintValLbl').textContent = maint;
+    document.getElementById('totTdee').textContent = `${totalOut} kcal`;
+
+    const netEl = document.getElementById('netDiffVal');
+    const netLblEl = document.getElementById('netDiffLbl');
+    const topBadge = document.getElementById('netBalanceBadge');
+
+    if (net > 0) {
+      netEl.textContent = `+${net} kcal`;
+      netEl.style.color = net > 450 ? '#fbbf24' : '#38bdf8';
+      netLblEl.textContent = 'Calorie Surplus';
+      topBadge.textContent = `+${net} kcal Surplus`;
+      topBadge.className = net > 450 ? 'macro-badge warn' : 'macro-badge';
+    } else if (net < 0) {
+      netEl.textContent = `${net} kcal`;
+      netEl.style.color = '#34d399';
+      netLblEl.textContent = 'Calorie Deficit';
+      topBadge.textContent = `${Math.abs(net)} kcal Deficit`;
+      topBadge.className = 'macro-badge';
+    } else {
+      netEl.textContent = '0 kcal';
+      netEl.style.color = '#14b8a6';
+      netLblEl.textContent = 'Maintenance Balance';
+      topBadge.textContent = '0 kcal Balanced';
+      topBadge.className = 'macro-badge';
+    }
+
+    document.getElementById('totP').textContent = `${intake.p.toFixed(1)}g`;
+    document.getElementById('totC').textContent = `${intake.c.toFixed(1)}g`;
+    document.getElementById('totF').textContent = `${intake.f.toFixed(1)}g`;
+
+    // Render Muscle vs Fat vs Both verdict
+    const verdict = computeRecompOutcome(intake.kcal, intake.p, burn, maint, trainedToday);
+    document.getElementById('recompVerdictBox').innerHTML = `
+      <span class="recomp-pill ${verdict.pillClass}">${verdict.pillText}</span>
+      <div class="recomp-title">${verdict.headline}</div>
+      <div class="recomp-desc">${verdict.detail}</div>
+    `;
+
     const meals = appState.logs[key] || [];
-    let kcal = 0, p = 0, c = 0, f = 0;
-    meals.forEach(m => { kcal += m.kcal; p += m.p; c += m.c; f += m.f; });
-
-    document.getElementById('todayCalBadge').textContent = `${kcal} / ${appState.targets.kcal} kcal`;
-    document.getElementById('totP').textContent = `${p.toFixed(1)}g`;
-    document.getElementById('totC').textContent = `${c.toFixed(1)}g`;
-    document.getElementById('totF').textContent = `${f.toFixed(1)}g`;
-
     const list = document.getElementById('loggedMealsList');
     if (!meals.length) {
       list.innerHTML = 'No meals logged yet today.';
@@ -779,22 +991,62 @@ Return ONLY valid JSON with this exact schema:
     appState.logs[todayKey()].splice(idx, 1);
     saveState();
     renderToday();
+    renderWeights();
   }
 
   function logWorkout() {
-    const val = document.getElementById('workoutInput').value.trim();
-    if (!val) return;
-    appState.workouts.unshift({ date: todayKey(), text: val });
+    const typeSelect = document.getElementById('workoutType');
+    const typeLabel = typeSelect.options[typeSelect.selectedIndex].text.split('—')[0].trim();
+    const mins = parseInt(document.getElementById('workoutMins').value, 10) || 45;
+    const kcalBurned = parseInt(document.getElementById('workoutBurnInput').value, 10) || 0;
+    const notes = document.getElementById('workoutInput').value.trim();
+
+    appState.workouts.unshift({
+      date: todayKey(),
+      type: typeLabel,
+      mins,
+      kcalBurned,
+      text: notes || `${typeLabel} (${mins} mins)`
+    });
     document.getElementById('workoutInput').value = '';
     saveState();
     renderWorkouts();
+    renderToday();
+    renderWeights();
+    switchTab('today');
+  }
+
+  function deleteWorkout(idx) {
+    appState.workouts.splice(idx, 1);
+    saveState();
+    renderWorkouts();
+    renderToday();
+    renderWeights();
   }
 
   function renderWorkouts() {
+    const todayBurn = getBurnForDate(todayKey());
+    document.getElementById('todayWorkoutBadge').textContent = `${todayBurn} kcal burnt today`;
+
     const el = document.getElementById('workoutList');
-    el.innerHTML = appState.workouts.length
-      ? appState.workouts.map(w => `<div style="padding:6px 0;border-bottom:1px solid var(--border);"><b>${w.date}:</b> ${w.text}</div>`).join('')
-      : 'No workouts logged yet.';
+    if (!appState.workouts.length) {
+      el.innerHTML = 'No workouts logged yet.';
+      return;
+    }
+    el.innerHTML = appState.workouts.map((w, idx) => {
+      const burnVal = Number(w.kcalBurned) || 0;
+      return `
+        <div class="item-card" style="margin-bottom:8px;">
+          <div class="item-top">
+            <div>
+              <strong>${w.date} · <span style="color:#fbbf24;">${burnVal} kcal burnt</span></strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">${w.text}${w.mins ? ` (${w.mins} mins)` : ''}</div>
+            </div>
+            <button class="remove-btn" onclick="deleteWorkout(${idx})">✕</button>
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   function logWeight() {
@@ -803,12 +1055,49 @@ Return ONLY valid JSON with this exact schema:
     appState.weights.unshift({ date: todayKey(), kg });
     document.getElementById('weightInput').value = '';
     saveState();
+    autoEstimateBurn();
     renderWeights();
+    renderToday();
   }
 
   function renderWeights() {
     const el = document.getElementById('weightHistory');
     el.innerHTML = appState.weights.map(w => `<div style="padding:6px 0;border-bottom:1px solid var(--border);"><b>${w.date}:</b> ${w.kg} kg</div>`).join('');
+
+    // Build Daily Energy & Muscle/Fat History across all logged dates
+    const allDates = Array.from(new Set([
+      ...Object.keys(appState.logs),
+      ...appState.workouts.map(w => w.date)
+    ])).sort().reverse();
+
+    const histEl = document.getElementById('dailySummaryHistory');
+    if (!allDates.length) {
+      histEl.innerHTML = 'Log meals and workouts to see daily deficit/surplus history.';
+      return;
+    }
+
+    const maint = Number(appState.targets.kcal) || 2400;
+    histEl.innerHTML = allDates.map(d => {
+      const inc = getIntakeForDate(d);
+      const brn = getBurnForDate(d);
+      const net = inc.kcal - (maint + brn);
+      const trained = appState.workouts.some(w => w.date === d);
+      const v = computeRecompOutcome(inc.kcal, inc.p, brn, maint, trained);
+      return `
+        <div class="item-card" style="margin-bottom:8px;">
+          <div class="item-top">
+            <strong>${d}</strong>
+            <span style="font-weight:700;color:${net > 0 ? '#fbbf24' : '#34d399'};">${net >= 0 ? '+' : ''}${net} kcal</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:3px;">
+            In: ${inc.kcal} kcal (${inc.p.toFixed(0)}g P) · Workout Burn: ${brn} kcal · Maint: ${maint} kcal
+          </div>
+          <div style="font-size:11px;color:#38bdf8;margin-top:4px;font-weight:700;">
+            ${v.pillText}
+          </div>
+        </div>
+      `;
+    }).join('');
   }
 
   function switchTab(tab) {
@@ -816,10 +1105,13 @@ Return ONLY valid JSON with this exact schema:
     document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
     document.getElementById('view-' + tab).classList.add('active');
     document.getElementById('nav-' + tab).classList.add('active');
+    if (tab === 'today') renderToday();
+    if (tab === 'workouts') renderWorkouts();
+    if (tab === 'trends') renderWeights();
   }
 
   function openDataModal() {
-    document.getElementById('setKcal').value = appState.targets.kcal;
+    document.getElementById('setMaint').value = appState.targets.kcal;
     document.getElementById('setP').value = appState.targets.p;
     document.getElementById('setC').value = appState.targets.c;
     document.getElementById('setF').value = appState.targets.f;
@@ -832,13 +1124,14 @@ Return ONLY valid JSON with this exact schema:
 
   function saveTargets() {
     appState.targets = {
-      kcal: parseInt(document.getElementById('setKcal').value, 10) || 2400,
-      p: parseInt(document.getElementById('setP').value, 10) || 160,
+      kcal: parseInt(document.getElementById('setMaint').value, 10) || 2400,
+      p: parseInt(document.getElementById('setP').value, 10) || 150,
       c: parseInt(document.getElementById('setC').value, 10) || 260,
       f: parseInt(document.getElementById('setF').value, 10) || 65
     };
     saveState();
     renderToday();
+    renderWeights();
     closeDataModal();
   }
 
